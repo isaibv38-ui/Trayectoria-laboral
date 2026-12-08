@@ -11,10 +11,11 @@ from ..bootstrap import build_extractor
 from ..domain.models import Result
 from ..infrastructure.csv_table import export_csv
 from ..reconciliation.engine import consolidate
-from ..reconciliation.models import HEADERS, EVENT_HEADERS, ISSUE_HEADERS, EVIDENCE_HEADERS, Trajectory
+from ..reconciliation.models import EVENT_HEADERS, ISSUE_HEADERS, EVIDENCE_HEADERS, Trajectory
 from ..reconciliation.normalization import read_equivalences
 from ..rusp.records import RAW_HEADERS, RuspData, load_records
 from ..sinavid.table import TABLE_COLUMNS, periods_to_frame
+from .trajectory_isr import OUTPUT_HEADERS, rows_with_isr
 
 
 class TableView(ttk.Frame):
@@ -117,7 +118,7 @@ class Desktop:
         self.output_tabs.pack(fill="both", expand=True)
         self.outputs = []
         for label, headers, name in (
-            ("Trayectoria", HEADERS, "trayectoria_laboral.csv"),
+            ("Trayectoria", OUTPUT_HEADERS, "trayectoria_laboral.csv"),
             ("Eventos", EVENT_HEADERS, "eventos.csv"),
             ("Discrepancias", ISSUE_HEADERS, "discrepancias.csv"),
             ("Evidencia", EVIDENCE_HEADERS, "evidencia.csv"),
@@ -201,7 +202,7 @@ class Desktop:
         self.busy(False)
         try:
             value = future.result()
-            for view, rows in zip(self.outputs, (value.rows, value.events, value.issues, value.evidence)):
+            for view, rows in zip(self.outputs, (rows_with_isr(value), value.events, value.issues, value.evidence)):
                 view.set_rows(rows)
             self.status.set(f"{len(value.rows)} tramos | {len(value.issues)} avisos | "
                             f"Corte de cálculo: {value.cutoff:%d/%m/%Y} | identidad no verificada")
