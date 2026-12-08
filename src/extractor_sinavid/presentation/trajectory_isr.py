@@ -1,44 +1,32 @@
-"""Proyeccion de ISR mensual RUSP; no modifica la trayectoria conciliada."""
+"""Agrega el sueldo neto RUSP a la presentación sin alterar la trayectoria."""
 from datetime import date
-from decimal import DecimalException
+from decimal import Decimal, DecimalException
 
 from ..calculadora_isr import calcular_isr
 from ..reconciliation.models import HEADERS, Trajectory
 
-
-ISR_HEADERS = ("ISR mensual estimado", "Sueldo neto RUSP estimado",
-               "Fecha base ISR", "Estado cálculo ISR")
-OUTPUT_HEADERS = HEADERS + ISR_HEADERS
 _SALARY = HEADERS.index("Sueldo")
 _CONCEPT = HEADERS.index("Concepto sueldo")
 _END = HEADERS.index("F-Fin")
+_INSERT = _SALARY + 1
+OUTPUT_HEADERS = HEADERS[:_INSERT] + ("Sueldo neto",) + HEADERS[_INSERT:]
 
 
-def _isr_columns(row: tuple, cutoff: date) -> tuple:
-    concept = row[_CONCEPT]
-    if concept == "RUSP: incompleto":
-        return None, None, None, "Sin cálculo: sueldo RUSP incompleto"
-    if concept != "RUSP: sueldo base + compensación":
-        return None, None, None, "No aplica"
-    if row[_SALARY] is None:
-        return None, None, None, "Sin cálculo: sueldo RUSP incompleto"
-
-    end = row[_END]
-    # El motor usa este marcador cuando el tramo abierto llega al corte.
-    payment_date = cutoff if end == "A LA FECHA" else end
-    if not isinstance(payment_date, date):
-        return None, None, None, "Sin cálculo: F-Fin inválida"
+def _net_salary(row: tuple) -> Decimal | None:
+    if row[_CONCEPT] != "RUSP: sueldo base + compensación":
+        return None
+    salary, end = row[_SALARY], row[_END]
+    if salary is None or not isinstance(end, date):
+        return None
     try:
-        result = calcular_isr(ingreso=row[_SALARY], fecha=payment_date,
-                              periodo="MENSUAL")
-    except (ValueError, DecimalException) as exc:
-        return None, None, payment_date, f"Sin cálculo: {exc}"
-    status = ("Estimado; A LA FECHA usa corte de cálculo"
-              if end == "A LA FECHA" else "Estimado")
-    return result["isr_retener"], result["neto_solo_isr"], payment_date, status
+        return calcular_isr(ingreso=salary, fecha=end,
+                           periodo="MENSUAL")["neto_solo_isr"]
+    except (ValueError, DecimalException):
+        # Sin importe válido o tarifa histórica, no inventar un neto.
+        return None
 
 
 def rows_with_isr(trajectory: Trajectory) -> tuple[tuple, ...]:
-    """Conserva todas las columnas de origen; agrega solo datos de presentación."""
-    return tuple((*row, *_isr_columns(row, trajectory.cutoff))
+    """Inserta una sola columna; preserva cada valor original y su orden."""
+    return tuple(row[:_INSERT] + (_net_salary(row),) + row[_INSERT:]
                  for row in trajectory.rows)
