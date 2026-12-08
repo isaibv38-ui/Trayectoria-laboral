@@ -16,14 +16,17 @@ from ..reconciliation.normalization import read_equivalences
 from ..rusp.records import RAW_HEADERS, RuspData, load_records
 from ..sinavid.table import TABLE_COLUMNS, periods_to_frame
 from .trajectory_isr import OUTPUT_HEADERS, rows_with_isr
+from .text_format import format_rows
 
 
 class TableView(ttk.Frame):
-    def __init__(self, parent, headers, filename):
+    def __init__(self, parent, headers, filename, *, format_labels=False, raw_export=False):
         super().__init__(parent, padding=8)
         self.headers, self.filename = tuple(headers), filename
+        self.format_labels, self.raw_export = format_labels, raw_export
         self.rows = ()
-        self.export_button = ttk.Button(self, text="Exportar tabla CSV", command=self.save,
+        export_label = "Exportar datos originales CSV" if raw_export else "Exportar tabla CSV"
+        self.export_button = ttk.Button(self, text=export_label, command=self.save,
                                         state="disabled")
         self.export_button.grid(row=0, column=0, sticky="w", pady=(0, 8))
         self.count = tk.StringVar(master=self, value="Sin datos")
@@ -45,9 +48,11 @@ class TableView(ttk.Frame):
         self.columnconfigure(0, weight=1)
 
     def set_rows(self, rows):
-        self.rows = tuple(tuple(row) for row in rows)
+        original = tuple(tuple(row) for row in rows)
+        visible = format_rows(self.headers, original) if self.format_labels else original
+        self.rows = original if self.raw_export else visible
         self.table.delete(*self.table.get_children())
-        for row in self.rows:
+        for row in visible:
             values = tuple(v.strftime("%d/%m/%Y") if isinstance(v, date)
                            else "" if v is None else str(v) for v in row)
             self.table.insert("", "end", values=values)
@@ -106,8 +111,10 @@ class Desktop:
         ttk.Label(root, textvariable=self.status, padding=(12, 4)).pack(fill="x")
         self.tabs = ttk.Notebook(root)
         self.tabs.pack(fill="both", expand=True, padx=10, pady=10)
-        self.sinavid_view = TableView(self.tabs, TABLE_COLUMNS, "sinavid.csv")
-        self.rusp_view = TableView(self.tabs, RAW_HEADERS, "rusp.csv")
+        self.sinavid_view = TableView(self.tabs, TABLE_COLUMNS, "sinavid.csv",
+                                      format_labels=True, raw_export=True)
+        self.rusp_view = TableView(self.tabs, RAW_HEADERS, "rusp.csv",
+                                   format_labels=True, raw_export=True)
         self.tabs.add(self.sinavid_view, text="SINAVID · datos extraídos")
         self.tabs.add(self.rusp_view, text="RUSP · datos extraídos")
 
@@ -123,7 +130,7 @@ class Desktop:
             ("Discrepancias", ISSUE_HEADERS, "discrepancias.csv"),
             ("Evidencia", EVIDENCE_HEADERS, "evidencia.csv"),
         ):
-            view = TableView(self.output_tabs, headers, name)
+            view = TableView(self.output_tabs, headers, name, format_labels=(label == "Trayectoria"))
             self.output_tabs.add(view, text=label)
             self.outputs.append(view)
         root.protocol("WM_DELETE_WINDOW", self.close)

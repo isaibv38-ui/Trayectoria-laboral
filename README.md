@@ -28,6 +28,22 @@ PDF digitales siguen siendo compatibles. Revisar las advertencias de OCR.
   aparecen las tablas de trayectoria, eventos, discrepancias y evidencia, cada una
   con su botón de exportación. No hay una tercera entrada ni un botón para conciliar.
 
+### Presentación y ortografía
+
+Las etiquetas descriptivas (institución, pagaduría, puesto, UR y tipos de
+plaza, personal, función y contratación) se muestran con mayúsculas y
+minúsculas; los conectores se mantienen en minúscula y las siglas conocidas
+en mayúscula. Un diccionario local en presentation/text_format.py corrige
+tildes y errores frecuentes del vocabulario administrativo. No es un corrector
+general: no reemplaza por similitud nombres desconocidos; las siglas no
+reconocidas de más de tres letras pueden requerir incorporar una excepción.
+No cambia el texto usado para conciliar, calcular ISR ni los valores de
+fechas, salarios, códigos, referencias, evidencia u observaciones.
+El CSV de Trayectoria contiene las etiquetas formateadas. En las vistas de
+extracción, el botón Exportar datos originales CSV conserva los valores
+extraídos sin corrección de presentación. Las tablas de Eventos,
+Discrepancias y Evidencia permanecen intactas.
+
 CSV con UTF-8 BOM y fechas ISO. No se reemplazan archivos existentes.
 Los datos se mantienen en memoria; no subir expedientes ni exportaciones al repo.
 
