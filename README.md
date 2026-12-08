@@ -61,6 +61,22 @@ incompatibles, se conserva la discrepancia y no se elige arbitrariamente.
 Si solo existe SINAVID, se usa el último sueldo básico cotizable del tramo.
 Los dos conceptos de sueldo están etiquetados por separado.
 
+### ISR mensual estimado de RUSP
+
+La presentación de Trayectoria y su CSV conservan el sueldo bruto de origen y
+agregan ISR mensual estimado, sueldo neto RUSP estimado, fecha base ISR y estado
+del cálculo. Solo se calcula cuando Concepto sueldo es RUSP: sueldo base +
+compensación, incluso si hay evidencia SINAVID vinculada. Se usa la suma ya
+seleccionada por el motor como ingreso gravable mensual y la fecha completa de
+F-Fin para elegir tarifa y vigencia de subsidio (2014–2026). Si F-Fin indica
+A LA FECHA, se usa el corte de cálculo de la trayectoria y se informa. Si falta
+el sueldo, la fecha es inválida o no hay tarifa, se dejan los resultados vacíos
+con una explicación. Los sueldos SINAVID no se gravan en esta aplicación.
+El módulo calculadora_isr es local y no modifica la conciliación ni las fuentes.
+El neto considera solo ISR y subsidio; no equivale al neto real de nómina y no
+acredita que todo el importe RUSP sea fiscalmente gravable. No se estima ISR
+acumulado de todo el tramo.
+
 Las cotizaciones simultáneas se preservan; un período sin registros no demuestra
 desempleo. El puesto no se extiende indefinidamente más allá del reporte RUSP.
 Para SINAVID abierto se usa la fecha del sistema como corte de cálculo, no como
