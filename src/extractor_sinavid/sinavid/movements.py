@@ -16,6 +16,7 @@ import unicodedata
 import pandas as pd
 
 from ..domain.models import Period
+from ..common.text_normalization import comparison_key
 
 
 MOVEMENT_COLUMNS = (
