@@ -7,9 +7,9 @@ from functools import lru_cache
 _LABELS = frozenset({"sector", "emp-inst", "puesto", "ur reportada",
                      "tipo de plaza", "tipo de contratación", "institucion",
                      "pagaduria", "ur_reportada", "nombre_puesto", "tipo_plaza",
-                     "tipo_personal", "tipo_contratacion", "tipo_funcion"})
+                     "tipo_personal", "tipo_contratacion", "tipo_funcion", "patrón", "entidad federativa"})
 _INSTITUTION_LABELS = frozenset({"emp-inst", "institucion", "pagaduria",
-                                 "ur reportada", "ur_reportada"})
+                                 "ur reportada", "ur_reportada", "patrón"})
 _CONNECTORS = frozenset("a al ante bajo con contra de del desde durante e el en entre hacia hasta la las los o para por según sin sobre tras u un una unos unas y".split())
 _ACRONYMS = frozenset("APF ASF BANXICO CFE CJF CONADE CONAFOR CONAGUA CONAHCYT CONACYT CONALEP CONAPO CONAVI CONEVAL COFEPRIS CURP DIF DOF FGR FONACOT FOVISSSTE IMSS INAI INAH INBAL INE INEGI INFONAVIT INPI IPN ISSSTE LFT OIC PEMEX PGR RFC RUSP SABG SAT SCT SE SECTUR SEDATU SEDENA SEGOB SEMAR SEMARNAT SENER SEP SFP SHCP SIAP SICT SINAVID SRE SSA STPS UNAM UAM UR UMA I II III IV V VI VII VIII IX X XI XII XIII XIV XV XVI XVII XVIII XIX XX".split())
 _SHORT_WORDS = frozenset("ano año bien de dos eje fin gas ley luz mar mes mil no paz pie red rol sal ser sol sur tres uno uso vía via vez voz".split())
