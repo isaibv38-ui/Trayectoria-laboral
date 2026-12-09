@@ -1,9 +1,10 @@
-"""Date-scoped approved equivalences; fuzzy and PEF hints never create links."""
+"""Equivalencias aprobadas y homologación PEF exacta; similitud solo orientativa."""
 from dataclasses import dataclass
 from datetime import date
 from difflib import SequenceMatcher
 import json
 from ..common.text_normalization import comparison_key as norm
+from .catalogo_institucional import CatalogoInstitucional
 
 
 @dataclass(frozen=True)
@@ -60,7 +61,7 @@ def read_pef(path):
                   norm(h["nombre"]), norm(h.get("siglas"))) for r in data["ramos"] for h in r["historial"])
 
 
-def link_reason(s, r, start, end, equivalences):
+def link_reason(s, r, start, end, equivalences, catalog: CatalogoInstitucional | None = None):
     if not norm(s.institution) or not norm(r.institution):
         return ""
     reasons = sorted({e.reason for e in equivalences if e.matches(s, r, start, end)})
@@ -68,7 +69,11 @@ def link_reason(s, r, start, end, equivalences):
         return "Equivalencia aprobada: " + "; ".join(reasons)
     if any(e.applies_s(s, start, end) or e.applies_r(r, start, end) for e in equivalences):
         return ""  # An approved scoped mapping restricts automatic alternatives.
-    return "Nombre institucional coincidente" if norm(s.institution) == norm(r.institution) else ""
+    if norm(s.institution) == norm(r.institution):
+        return "Nombre institucional coincidente"
+    if catalog is not None:
+        return catalog.match(s.institution, r.institution, r.ramo, r.year, start, end)
+    return ""
 
 
 def suggestion(s, r, year, pef):

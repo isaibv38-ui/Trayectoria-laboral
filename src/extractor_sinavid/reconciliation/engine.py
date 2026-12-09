@@ -16,6 +16,7 @@ from ..rusp.records import Report, RuspData
 from .models import Block, Contribution, Episode, Trajectory
 from .normalization import norm, link_reason, Equivalence
 from .current_employment import validate_current
+from .catalogo_institucional import CatalogoInstitucional
 
 DAY = timedelta(days=1)
 SFP = "secretaria de la funcion publica"
@@ -211,12 +212,12 @@ def _last_row(block: Block, issues) -> Report | None:
     return chosen
 
 
-def _reason(e: Episode, b: Block, equivalences) -> str:
+def _reason(e: Episode, b: Block, equivalences, catalog=None) -> str:
     lo, hi = max(e.start, b.start), min(e.end, b.end)
     if lo > hi or not norm(b.first.institution):
         return ""
     # Se requiere coincidencia institucional además de la intersección temporal.
-    reasons = [link_reason(e, r, max(lo, r.start), min(hi, r.end), equivalences)
+    reasons = [link_reason(e, r, max(lo, r.start), min(hi, r.end), equivalences, catalog)
                for r in b.reports if overlap(lo, hi, r.start, r.end)]
     if reasons and all(reasons):
         return "; ".join(dict.fromkeys(reasons))
@@ -242,10 +243,10 @@ class Link:
         return self.start != self.block.start or self.end != self.block.end
 
 
-def _links(episodes, blocks, issues, equivalences):
+def _links(episodes, blocks, issues, equivalences, catalog=None):
     links = []
     for b in blocks:
-        matches = [(e, reason) for e in episodes if (reason := _reason(e, b, equivalences))]
+        matches = [(e, reason) for e in episodes if (reason := _reason(e, b, equivalences, catalog))]
         temporal = [e for e in episodes if overlap(e.start, e.end, b.start, b.end)]
         chosen = matches[0] if len(matches) == 1 else (None, "")
         l = Link(b, chosen[0], chosen[1], _last_row(b, issues), b.start, b.end,
@@ -256,6 +257,24 @@ def _links(episodes, blocks, issues, equivalences):
                       if temporal else "Sin período SINAVID simultáneo en el archivo.")
             issues.append(("VINCULO_RUSP_NO_RESUELTO", b.start, b.end, refs(b.reports), detail))
             l.notes.append(detail)
+            if catalog is not None and not matches:
+                # Solo candidatos del cruce temporal; se conserva el vínculo sin resolver.
+                for episode in temporal:
+                    candidates = {}
+                    for r in b.reports:
+                        lo, hi = max(episode.start, r.start), min(episode.end, r.end)
+                        if lo > hi:
+                            continue
+                        note = catalog.review(episode.institution, r.institution,
+                                              r.ramo, r.year, lo, hi)
+                        if note:
+                            candidates.setdefault(note, []).append(r)
+                    for note, reports in candidates.items():
+                        issues.append(("CANDIDATO_HOMOLOGACION_PEF",
+                                       max(episode.start, reports[0].start),
+                                       min(episode.end, reports[-1].end),
+                                       refs([*episode.members, *reports]), note))
+                        l.notes.append(note)
         links.append(l)
 
     # Solo conciliar límites dentro de una línea inequívoca y en orden cronológico.
@@ -316,7 +335,8 @@ def _links(episodes, blocks, issues, equivalences):
 
 
 def consolidate(sinavid: Result, rusp: RuspData, cutoff: date, *,
-                equivalences: tuple[Equivalence, ...] = ()) -> Trajectory:
+                equivalences: tuple[Equivalence, ...] = (),
+                catalog: CatalogoInstitucional | None = None) -> Trajectory:
     """No consulta red; corte explícito por el llamante para reproducibilidad."""
     if not isinstance(cutoff, date) or cutoff == date.max:
         raise ValueError("Fecha de corte inválida.")
@@ -329,7 +349,7 @@ def consolidate(sinavid: Result, rusp: RuspData, cutoff: date, *,
                        f"{len(sinavid.warnings)} advertencias del extractor; verificar PDF."))
     episodes = _episodes(sinavid, cutoff, issues, events)
     blocks = _blocks(rusp, issues, events)
-    links = _links(episodes, blocks, issues, equivalences)
+    links = _links(episodes, blocks, issues, equivalences, catalog)
 
     # Ausencias: solo se informa falta de evidencia, nunca desempleo confirmado.
     for source, intervals in (
@@ -381,7 +401,8 @@ def consolidate(sinavid: Result, rusp: RuspData, cutoff: date, *,
             if e:
                 notes.append(l.reason)
                 confidence = ("E" if l.ambiguous or closing is None else "B" if l.changed or
-                              "verificar" in l.reason or sinavid.warnings else "A")
+                              "verificar" in l.reason or "Homologación institucional PEF" in l.reason or
+                              sinavid.warnings else "A")
                 source = "SINAVID / RUSP"
                 if confidence == "A":
                     notes.append("Concordancia documental temporal e institucional; puesto reportado por RUSP.")

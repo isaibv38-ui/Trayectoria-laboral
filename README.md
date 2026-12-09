@@ -162,6 +162,31 @@ ni la evidencia y las exportaciones originales de cada fuente no reciben
 estas correcciones. El diccionario no garantiza corregir nombres desconocidos
 y no requiere internet ni dependencias nuevas.
 
+### Catálogo histórico PEF (2000–2026)
+
+Se incluye el JSON suministrado en
+config/catalogo_historico_ramos_pef_2000_2026.json, con metadatos, notas y fuentes.
+La aplicación lo carga localmente desde config/ (también junto al ejecutable).
+Si no existe o no es válido, la trayectoria conserva las reglas anteriores y
+registra CATALOGO_PEF_NO_DISPONIBLE. No requiere internet ni dependencias nuevas.
+Al distribuir un EXE, incluir ese archivo en su carpeta config/.
+
+La homologación compara el nombre/siglas y los alias institucionales explícitos
+con la clave de ramo y el ejercicio **original** del reporte RUSP; para SINAVID
+comprueba los años reales del intervalo de cotización coincidente.
+Solo se crea un vínculo adicional si ambos nombres identifican inequívocamente
+la misma entrada histórica, la clave RUSP concuerda y hay intersección temporal.
+Los ramos generales y las agrupaciones 01, 03 y 47 no generan vínculos automáticos
+por catálogo. Las equivalencias aprobadas tienen prioridad y pueden restringir
+vínculos. Las coincidencias PEF se documentan en Observaciones (confiabilidad B
+si no existe una ambigüedad adicional); las denominaciones históricas, huecos,
+ramos distintos y correspondencias no inequívocas se muestran como
+CANDIDATO_HOMOLOGACION_PEF, sin fusión automática.
+La clave presupuestaria no identifica por sí sola al empleador; el catálogo no
+establece fechas legales exactas de reorganización ni certifica continuidad
+laboral. No se modifica la agrupación de puestos RUSP, los episodios SINAVID,
+las fechas, sueldos, ISR ni OCR. Los datos de fuente se mantienen.
+
 La comparación institucional es exacta tras normalizar texto; SFP/SABG con
 ramo 27 se trata como una correspondencia de trabajo marcada para verificación.
 Se puede configurar config/equivalencias.json a partir de la plantilla revisada;
