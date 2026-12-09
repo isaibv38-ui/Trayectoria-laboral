@@ -48,6 +48,13 @@ class TextFormat(unittest.TestCase):
         first = format_rows(headers, [("JEFE(A) DE DIRECION", "SECRETARIA DE ECONOMIA (SE)")])
         self.assertEqual(format_rows(headers, first), first)
 
+    def test_extra_spaces_and_terminal_punctuation(self):
+        self.assertEqual(format_rows(("Puesto", "Emp-Inst"), [
+            ("  JEFE(A)\tDE  DEPARTAMETO.  ", "COMISION  DE  EDUCACION,"),
+            ("DIRECTOR", "EMPRESA S.A. DE C.V."),
+        ]), (("Jefe(a) de Departamento", "Comisión de Educación"),
+             ("Director", "Empresa S.A. de C.V.")))
+
     def test_empty(self):
         self.assertEqual(format_rows(("Puesto",), []), ())
 

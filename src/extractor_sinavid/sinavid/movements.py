@@ -59,11 +59,7 @@ class Movement:
 
 
 def _normalized_name(value: str | None) -> str | None:
-    if value is None or not value.strip():
-        return None
-    text = unicodedata.normalize("NFKD", value)
-    text = "".join(char for char in text if not unicodedata.combining(char))
-    return " ".join(text.casefold().split())
+    return comparison_key(value) or None
 
 
 def _validate(period: Period) -> None:

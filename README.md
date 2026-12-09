@@ -141,6 +141,27 @@ no como prueba de permanencia en el puesto. Observaciones y evidencia conservan
 la última fecha RUSP documentada; si hay ambigüedad, se mantienen los tramos
 separados y se registra VIGENCIA_SINAVID_NO_VALIDADA.
 
+### Normalización de textos y presentación
+
+Las claves de comparación de RUSP y SINAVID utilizan un módulo común:
+minúsculas, espacios simples, puntos y comas como separadores, eliminación
+de tildes y correcciones de errores de escritura explícitas. La ñ se conserva.
+Se aplican a instituciones, puestos, pagadurías y atributos descriptivos,
+incluidas las equivalencias institucionales y el análisis SINAVID de movimientos.
+Se preservan las reglas existentes de género del nombre del puesto. Las fechas,
+importes, identificadores, códigos presupuestales y niveles tabulares no
+pierden sus signos; los encabezados Excel conservan su tratamiento específico.
+No se usa similitud difusa para crear vínculos. Una coincidencia de texto no
+basta para fusionar períodos: siguen vigentes las reglas de continuidad y
+conflictos del motor consolidado.
+
+La tabla de Trayectoria y su CSV muestran textos con espacios simples, tildes,
+correcciones conocidas y formato institucional. Las siglas, abreviaturas
+y signos significativos se respetan. No se reescriben los registros de origen
+ni la evidencia y las exportaciones originales de cada fuente no reciben
+estas correcciones. El diccionario no garantiza corregir nombres desconocidos
+y no requiere internet ni dependencias nuevas.
+
 La comparación institucional es exacta tras normalizar texto; SFP/SABG con
 ramo 27 se trata como una correspondencia de trabajo marcada para verificación.
 Se puede configurar config/equivalencias.json a partir de la plantilla revisada;

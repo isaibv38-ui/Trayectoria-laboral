@@ -3,6 +3,8 @@ import re
 import unicodedata
 from functools import lru_cache
 
+from ..common.text_normalization import clean_spaces, correct_word
+
 # No aplicar a observaciones, evidencias, referencias, códigos o fechas.
 _LABELS = frozenset({"sector", "emp-inst", "puesto", "ur reportada",
                      "tipo de plaza", "tipo de contratación", "institucion",
@@ -14,42 +16,6 @@ _CONNECTORS = frozenset("a al ante bajo con contra de del desde durante e el en 
 _ACRONYMS = frozenset("APF ASF BANXICO CFE CJF CONADE CONAFOR CONAGUA CONAHCYT CONACYT CONALEP CONAPO CONAVI CONEVAL COFEPRIS CURP DIF DOF FGR FONACOT FOVISSSTE IMSS INAI INAH INBAL INE INEGI INFONAVIT INPI IPN ISSSTE LFT OIC PEMEX PGR RFC RUSP SABG SAT SCT SE SECTUR SEDATU SEDENA SEGOB SEMAR SEMARNAT SENER SEP SFP SHCP SIAP SICT SINAVID SRE SSA STPS UNAM UAM UR UMA I II III IV V VI VII VIII IX X XI XII XIII XIV XV XVI XVII XVIII XIX XX".split())
 _SHORT_WORDS = frozenset("ano año bien de dos eje fin gas ley luz mar mes mil no paz pie red rol sal ser sol sur tres uno uso vía via vez voz".split())
 
-# Solo equivalencias explícitas. No usar distancia de edición en nombres propios.
-_ACCENTED = """administración adscripción adquisición área áreas
-atención auditoría auditorías básico básica básicos básicas capacitación
-clasificación código códigos comisión comunicación compensación contratación construcción
-coordinación dirección distribución división educación ejecución
-evaluación economía económica económico energía estadística estadísticas estadístico
-federación fiscalización función gestión información informática informático
-inspección instalación integración investigación jurídico jurídica jurídicos jurídicas
-licitación médico médica médicos médicas méxico misión organización operación pagaduría
-pagadurías planeación planificación población policía policías producción programación protección público
-pública públicos públicas recaudación regulación remuneración representación
-revisión sección selección subdirección supervisión técnica técnico técnicas
-técnicos tecnología tecnologías tesorería titulación unión verificación vinculación
-órgano órganos autónomo autónoma autónomos autónomas según análisis logística logístico logística informática diplomático diplomática químico química académico académica político política república procuraduría defensoría tesorería oficialía subsecretaría contraloría ingeniería ingeniería electrónica difusión inclusión""".split()
-
-
-def _without_accents(word: str) -> str:
-    return "".join(c for c in unicodedata.normalize("NFD", word)
-                   if not unicodedata.combining(c))
-
-
-_CORRECTIONS = {_without_accents(word): word for word in _ACCENTED}
-_CORRECTIONS.update({
-    "adminstracion": "administración", "admnistracion": "administración",
-    "departameto": "departamento", "depatamento": "departamento",
-    "direcion": "dirección", "dirreccion": "dirección",
-    "subdirecion": "subdirección", "cordinacion": "coordinación",
-    "coordiancion": "coordinación", "contratcion": "contratación",
-    "institucion": "institución", "instituccion": "institución",
-    "instituciones": "instituciones", "pagaduria": "pagaduría",
-    "resursos": "recursos", "recusos": "recursos",
-    "serivicios": "servicios", "servcios": "servicios",
-    "humanoss": "humanos", "finazas": "finanzas",
-    "tecnlogia": "tecnología", "informacón": "información",
-    "jefatrua": "jefatura", "subdirectcion": "subdirección",
-})
 # Conservar códigos compuestos con dígitos y abreviaturas con puntos.
 _TOKEN = re.compile(r"(?=[\w/-]*\d)\w+(?:[-/]\w+)*|(?:[^\W\d_]\.){2,}|\w+", re.UNICODE)
 
@@ -59,7 +25,13 @@ def _format_label(value: str, institution: bool) -> str:
     # No tocar direcciones ni valores que puedan ser fórmulas.
     if not value.strip() or "@" in value or "://" in value or value.lstrip().startswith(("=", "+", "-")):
         return value
-    value = unicodedata.normalize("NFC", value)
+    value = clean_spaces(unicodedata.normalize("NFC", value)).rstrip(",").rstrip()
+    # Quitar punto final redundante, pero respetar abreviaturas (S.A., C.V.).
+    if value.endswith(".") and not re.search(r"(?:[^\W\d_]\.){2,}$", value):
+        # Mantener abreviaturas de una sola palabra y códigos con dígitos.
+        last_word = value.rsplit(" ", 1)[-1][:-1]
+        if last_word.casefold() not in {"lic", "ing", "dr", "dra", "mtro", "mtra", "gral", "depto", "sr", "sra"} and not any(c.isdigit() for c in last_word):
+            value = value.rstrip(".").rstrip()
     first = True
 
     def replace(match: re.Match) -> str:
@@ -80,7 +52,7 @@ def _format_label(value: str, institution: bool) -> str:
         if institution and key in {"secretaria", "secretaría"}:
             key = "secretaría"
         else:
-            key = _CORRECTIONS.get(key, key)
+            key = correct_word(key)
         return key if not initial and key in _CONNECTORS else key.capitalize()
 
     return _TOKEN.sub(replace, value)
