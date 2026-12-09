@@ -1,4 +1,4 @@
-# Trayectoria laboral SINAVID–RUSP
+# Trayectoria laboral SINAVID–RUSP–IMSS
 
 Aplicación de escritorio en Python/Tkinter. Procesa archivos localmente, no requiere
 una API externa ni carga expedientes a GitHub. Conserva los módulos de lectura PDF,
@@ -26,7 +26,11 @@ PDF digitales siguen siendo compatibles. Revisar las advertencias de OCR.
   Las columnas de identidad personal no se muestran ni se exportan en esta vista.
 - Al disponer de ambas fuentes, se calcula automáticamente la trayectoria y
   aparecen las tablas de trayectoria, eventos, discrepancias y evidencia, cada una
-  con su botón de exportación. No hay una tercera entrada ni un botón para conciliar.
+  con su botón de exportación. No hay botón manual para conciliar.
+- Cargar IMSS (opcional): Constancia de Semanas Cotizadas en PDF, vista y CSV
+  independientes. Con IMSS se genera la trayectoria aunque solo se haya cargado
+  esta fuente o IMSS y una de las otras dos. Si no se carga IMSS, el flujo
+  anterior de SINAVID + RUSP se conserva.
 
 ### Presentación y ortografía
 
@@ -46,6 +50,41 @@ Discrepancias y Evidencia permanecen intactas.
 
 CSV con UTF-8 BOM y fechas ISO. No se reemplazan archivos existentes.
 Los datos se mantienen en memoria; no subir expedientes ni exportaciones al repo.
+
+## IMSS y PaddleOCR
+
+El módulo imss toma como referencia el parser js/modules/imssIntegration.js
+de isaibv38-ui/Extractor_RUSP. Usa PyMuPDF para páginas digitales y PaddleOCR
+en español (PP-OCRv5, CPU) para páginas escaneadas o con texto insuficiente.
+La detección es por página. Se guarda el número de página y se advierte cuando
+el reconocimiento tiene cajas con baja confianza. La precisión requiere revisar
+constancias representativas; un umbral de texto no garantiza detectar toda
+capa incompleta. No se convierte el documento en imagen si el texto basta.
+
+Para activar OCR IMSS en Windows con Python 3.12 de 64 bits:
+
+    .\.venv\Scripts\python.exe -m pip install -e ".[imss]"
+    .\.venv\Scripts\python.exe -c "import paddle; paddle.utils.run_check()"
+
+Las versiones fijadas son PaddleOCR 3.3.2 y PaddlePaddle 3.2.2.
+La primera inicialización puede descargar modelos y requiere acceso autorizado
+a sus servidores; las imágenes del documento se pasan como matrices locales,
+no a una API. Para operación aislada aprovisione los modelos por adelantado y
+configure IMSS_OCR_DET_MODEL_DIR, IMSS_OCR_REC_MODEL_DIR e
+IMSS_OCR_ORI_MODEL_DIR. Mantenga Tesseract para SINAVID. PDF IMSS digital
+no necesita el extra; si se necesita OCR y falla, no se omite la página en
+silencio. Instale y pruebe en el equipo de destino antes de uso institucional.
+
+Los registros IMSS (patrón, registro patronal, entidad, alta, baja y SBC)
+se agregan después de la conciliación existente, ordenados de antiguo a
+reciente, sin deduplicar ni fusionar fuentes. Se conservan fechas exactas
+y SBC, no se infiere sector ni puesto y no se calcula sueldo neto IMSS.
+Solo una vigencia explícita se presenta como A LA FECHA; una fecha de baja
+ilegible o ausente se deja vacía con advertencia. Los campos incompletos
+se conservan para revisión. Los datos generales (NSS, CURP, nombre, fecha
+de emisión y semanas) se mantienen en memoria; no se exportan como parte de
+la trayectoria ni se verifica identidad. La evidencia y las discrepancias
+identifican los registros IMSS mediante referencias I1, I2, etc.
 
 ## Reglas principales
 

@@ -1,4 +1,4 @@
-"""Interfaz de escritorio: dos entradas, extracción y resultado automático."""
+"""Interfaz de escritorio: tres fuentes, extracción y resultado automático."""
 from __future__ import annotations
 
 from concurrent.futures import Future, ThreadPoolExecutor
@@ -17,6 +17,10 @@ from ..rusp.records import RAW_HEADERS, RuspData, load_records
 from ..sinavid.table import TABLE_COLUMNS, periods_to_frame
 from .trajectory_isr import OUTPUT_HEADERS, rows_with_isr
 from .text_format import format_rows
+from ..imss.models import ImssResult
+from ..imss.reader import load_imss
+from ..imss.table import IMSS_HEADERS, imss_rows
+from .trajectory_imss import add_imss
 
 
 class TableView(ttk.Frame):
@@ -84,11 +88,23 @@ def extract_sinavid(path: Path) -> tuple[Result, tuple[tuple, ...]]:
     return result, rows
 
 
-def build_trajectory(sinavid: Result, rusp: RuspData, cutoff: date) -> Trajectory:
-    # Configuración opcional local; no añade un tercer archivo a la interfaz.
-    catalog = Path("config/equivalencias.json")
-    equivalences = read_equivalences(catalog) if catalog.is_file() else ()
-    return consolidate(sinavid, rusp, cutoff, equivalences=equivalences)
+def build_trajectory(sinavid: Result | None, rusp: RuspData | None,
+                     cutoff: date, imss: ImssResult | None = None) -> Trajectory:
+    # El motor y sus contratos siguen intactos; IMSS se añade después.
+    if sinavid is None and rusp is None:
+        base = Trajectory((), (), (), (), cutoff)
+    else:
+        catalog = Path("config/equivalencias.json")
+        equivalences = read_equivalences(catalog) if catalog.is_file() else ()
+        base = consolidate(sinavid if sinavid is not None else Result(),
+                           rusp if rusp is not None else RuspData((), (), ()),
+                           cutoff, equivalences=equivalences)
+        if sinavid is None or rusp is None:
+            from dataclasses import replace
+            missing = "SINAVID" if sinavid is None else "RUSP"
+            base = replace(base, issues=base.issues + (("FUENTE_NO_CARGADA", None, None,
+                            missing, "No se cargó esta fuente; no implica ausencia de empleo."),))
+    return add_imss(base, imss)
 
 
 class Desktop:
@@ -97,8 +113,9 @@ class Desktop:
         self.pool = ThreadPoolExecutor(max_workers=1)
         self.sinavid: Result | None = None
         self.rusp: RuspData | None = None
+        self.imss: ImssResult | None = None
         self.closed = False
-        root.title("Trayectoria laboral | SINAVID y RUSP")
+        root.title("Trayectoria laboral | SINAVID, RUSP e IMSS")
         root.geometry("1160x690")
         root.minsize(760, 480)
         toolbar = ttk.Frame(root, padding=12)
@@ -106,8 +123,10 @@ class Desktop:
         self.sinavid_button = ttk.Button(toolbar, text="Cargar SINAVID", command=self.open_sinavid)
         self.sinavid_button.pack(side="left", padx=(0, 10))
         self.rusp_button = ttk.Button(toolbar, text="Cargar RUSP", command=self.open_rusp)
-        self.rusp_button.pack(side="left")
-        self.status = tk.StringVar(master=root, value="Cargue SINAVID y RUSP de una sola persona.")
+        self.rusp_button.pack(side="left", padx=(0, 10))
+        self.imss_button = ttk.Button(toolbar, text="Cargar IMSS", command=self.open_imss)
+        self.imss_button.pack(side="left")
+        self.status = tk.StringVar(master=root, value="Cargue SINAVID, RUSP e IMSS de una sola persona; IMSS opcional.")
         ttk.Label(root, textvariable=self.status, padding=(12, 4)).pack(fill="x")
         self.tabs = ttk.Notebook(root)
         self.tabs.pack(fill="both", expand=True, padx=10, pady=10)
@@ -117,6 +136,9 @@ class Desktop:
                                    format_labels=True, raw_export=True)
         self.tabs.add(self.sinavid_view, text="SINAVID · datos extraídos")
         self.tabs.add(self.rusp_view, text="RUSP · datos extraídos")
+        self.imss_view = TableView(self.tabs, IMSS_HEADERS, "imss.csv",
+                                   format_labels=True, raw_export=True)
+        self.tabs.add(self.imss_view, text="IMSS · datos extraídos")
 
         result = ttk.Frame(self.tabs)
         self.tabs.add(result, text="Trayectoria laboral")
@@ -136,7 +158,7 @@ class Desktop:
         root.protocol("WM_DELETE_WINDOW", self.close)
 
     def busy(self, value):
-        for button in (self.sinavid_button, self.rusp_button):
+        for button in (self.sinavid_button, self.rusp_button, self.imss_button):
             button.configure(state="disabled" if value else "normal")
 
     def clear_output(self):
@@ -155,6 +177,12 @@ class Desktop:
         if path:
             self.load("RUSP", Path(path))
 
+    def open_imss(self):
+        path = filedialog.askopenfilename(parent=self.root, title="Cargar constancia IMSS",
+                                          filetypes=[("PDF IMSS", "*.pdf")])
+        if path:
+            self.load("IMSS", Path(path))
+
     def load(self, source, path):
         self.clear_output()
         self.busy(True)
@@ -163,10 +191,14 @@ class Desktop:
             self.sinavid = None
             self.sinavid_view.set_rows(())
             future = self.pool.submit(extract_sinavid, path)
-        else:
+        elif source == "RUSP":
             self.rusp = None
             self.rusp_view.set_rows(())
             future = self.pool.submit(load_records, path)
+        else:
+            self.imss = None
+            self.imss_view.set_rows(())
+            future = self.pool.submit(load_imss, path)
         self.root.after(100, lambda: self.poll_source(source, future))
 
     def poll_source(self, source: str, future: Future):
@@ -182,20 +214,26 @@ class Desktop:
                 self.sinavid_view.set_rows(rows)
                 self.tabs.select(self.sinavid_view)
                 self.status.set(f"SINAVID: {len(rows)} períodos; {len(self.sinavid.warnings)} advertencias.")
-            else:
+            elif source == "RUSP":
                 self.rusp = value
                 self.rusp_view.set_rows(value.raw_rows)
                 self.tabs.select(self.rusp_view)
                 self.status.set(f"RUSP: {len(value.raw_rows)} filas; {len(value.warnings)} advertencias.")
+            else:
+                self.imss = value
+                self.imss_view.set_rows(imss_rows(value))
+                self.tabs.select(self.imss_view)
+                self.status.set(f"IMSS: {len(value.periods)} registros; "
+                                f"{len(value.warnings) + sum(len(p.warnings) for p in value.periods)} advertencias.")
         except Exception as exc:
             self.busy(False)
             self.status.set(f"No se pudo cargar {source}.")
             messagebox.showerror(source, str(exc), parent=self.root)
             return
-        if self.sinavid is not None and self.rusp is not None:
+        if self.imss is not None or (self.sinavid is not None and self.rusp is not None):
             cutoff = date.today()
-            self.status.set("Conciliando SINAVID y RUSP...")
-            future = self.pool.submit(build_trajectory, self.sinavid, self.rusp, cutoff)
+            self.status.set("Construyendo trayectoria con las fuentes cargadas...")
+            future = self.pool.submit(build_trajectory, self.sinavid, self.rusp, cutoff, self.imss)
             self.root.after(100, lambda: self.poll_result(future))
         else:
             self.busy(False)
