@@ -15,6 +15,7 @@ from ..domain.models import Result
 from ..rusp.records import Report, RuspData
 from .models import Block, Contribution, Episode, Trajectory
 from .normalization import norm, link_reason, Equivalence
+from .current_employment import validate_current
 
 DAY = timedelta(days=1)
 SFP = "secretaria de la funcion publica"
@@ -433,5 +434,6 @@ def consolidate(sinavid: Result, rusp: RuspData, cutoff: date, *,
             evidence.append(("", ref, "RUSP", f"Fila {number}", None, None, None, None,
                              None, None, "", "", "", "", None, None, "", "",
                              "Fila inválida o sin vínculo; consultar vista RUSP."))
-    return Trajectory(tuple(rows), tuple(sorted(events, key=lambda x: x[0])),
-                      tuple(issues), tuple(evidence), cutoff)
+    result = Trajectory(tuple(rows), tuple(sorted(events, key=lambda x: x[0])),
+                        tuple(issues), tuple(evidence), cutoff)
+    return validate_current(result, episodes, links)
