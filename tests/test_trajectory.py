@@ -177,12 +177,15 @@ class TrajectoryRules(unittest.TestCase):
         self.assertIn("ESTADOS_RUSP_SUPERPUESTOS", [r[0] for r in result.issues])
         self.assertTrue(all(r["Confiabilidad"] == "E" for r in row_dicts(result)))
 
-    def test_open_not_extended(self):
+    def test_open_linked_to_latest_rusp(self):
         result = run([contribution("2025-01-01", None)],
                      [record(2025, 1, 2)], "2025-01-20")
         rows = row_dicts(result)
-        self.assertEqual(rows[-1]["Puesto"], "No identificado")
-        self.assertEqual(rows[-1]["F-Fin"], "A LA FECHA")
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["Puesto"], "JEFE(A) DE DEPARTAMENTO")
+        self.assertEqual(rows[0]["F-Fin"], "A LA FECHA")
+        self.assertIn("15/01/2025", rows[0]["Observaciones"])
+        self.assertIn("VIGENCIA_SINAVID_VINCULADA", [r[0] for r in result.issues])
 
     def test_invalid_row_retained(self):
         data = parse_rows([FIELDS, record(2025, 13, 2)])

@@ -21,6 +21,7 @@ from ..imss.models import ImssResult
 from ..imss.reader import load_imss
 from ..imss.table import IMSS_HEADERS, imss_rows
 from .trajectory_imss import add_imss
+from ..reconciliation.current_employment import order_newest
 
 
 class TableView(ttk.Frame):
@@ -104,7 +105,7 @@ def build_trajectory(sinavid: Result | None, rusp: RuspData | None,
             missing = "SINAVID" if sinavid is None else "RUSP"
             base = replace(base, issues=base.issues + (("FUENTE_NO_CARGADA", None, None,
                             missing, "No se cargó esta fuente; no implica ausencia de empleo."),))
-    return add_imss(base, imss)
+    return order_newest(add_imss(base, imss))
 
 
 class Desktop:

@@ -123,17 +123,23 @@ agregan únicamente Sueldo neto, inmediatamente después de Sueldo.
 Solo se calcula cuando Concepto sueldo indica RUSP: sueldo base + compensación,
 incluso si el tramo también tiene evidencia SINAVID. Se usa el importe de
 Sueldo como ingreso gravable mensual y F-Fin como fecha para seleccionar el
-año fiscal (2014–2026) y la vigencia del subsidio. Sin fecha válida (incluido
-A LA FECHA), tarifa disponible o sueldo válido, el neto queda vacío. Para
+año fiscal (2014–2026) y la vigencia del subsidio. Para A LA FECHA se usa exclusivamente la fecha ajustada de la fila salarial RUSP elegida y registrada en evidencia. Sin fecha válida, tarifa disponible o sueldo válido, el neto queda vacío. Para
 sueldos SINAVID también queda vacío. El cálculo se realiza en la presentación
 con el módulo calculadora_isr, sin alterar el motor ni el sueldo bruto.
 El neto es una estimación que solo considera ISR y subsidio, no otras
 deducciones ni el ISR acumulado del tramo.
 
 Las cotizaciones simultáneas se preservan; un período sin registros no demuestra
-desempleo. El puesto no se extiende indefinidamente más allá del reporte RUSP.
+desempleo. La tabla final y su CSV se ordenan por F-Ini descendente, con fechas
+desconocidas al final. Los identificadores y referencias originales se conservan.
 Para SINAVID abierto se usa la fecha del sistema como corte de cálculo, no como
-fecha de emisión; A LA FECHA indica únicamente la vigencia documental de SINAVID.
+fecha de emisión. Si el episodio abierto coincide con un único estado de la
+última quincena RUSP, sin conflicto ni interrupción y con cobertura del registro
+abierto, se une la cola SINAVID contigua al último tramo conciliado. Se conserva
+el puesto y sueldo de RUSP y se muestra A LA FECHA como vigencia de cotización,
+no como prueba de permanencia en el puesto. Observaciones y evidencia conservan
+la última fecha RUSP documentada; si hay ambigüedad, se mantienen los tramos
+separados y se registra VIGENCIA_SINAVID_NO_VALIDADA.
 
 La comparación institucional es exacta tras normalizar texto; SFP/SABG con
 ramo 27 se trata como una correspondencia de trabajo marcada para verificación.
