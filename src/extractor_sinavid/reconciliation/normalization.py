@@ -3,12 +3,7 @@ from dataclasses import dataclass
 from datetime import date
 from difflib import SequenceMatcher
 import json
-import unicodedata
-
-
-def norm(value):
-    return " ".join("".join(c for c in unicodedata.normalize("NFKD", str(value or "").casefold())
-                           if not unicodedata.combining(c)).split())
+from ..common.text_normalization import comparison_key as norm
 
 
 @dataclass(frozen=True)

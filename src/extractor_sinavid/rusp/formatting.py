@@ -3,7 +3,7 @@
 from datetime import date
 from decimal import Decimal, InvalidOperation
 import re
-import unicodedata
+from ..common.text_normalization import fold_accents
 
 
 CONNECTORS = set("a al ante bajo con contra de del desde durante e el en entre hacia hasta la las los o para por según sin sobre tras u un una unos unas y".split())
@@ -13,8 +13,9 @@ ACRONYMS = set("APF ASF CJF CURP IMSS ISSSTE OIC RFC RUSP SABG SAT SFP SHCP UR I
 
 
 def normalized(value):
-    text = unicodedata.normalize("NFD", str(value or "").strip().casefold())
-    return "".join(char for char in text if not unicodedata.combining(char))
+    # Compatibilidad con encabezados de Excel (p. ej., año/ano).
+    # No aplicar reglas de comparación de puestos a nombres de columnas.
+    return fold_accents(str(value or "").strip().casefold(), preserve_enye=False)
 
 
 def institutional_case(value):

@@ -9,9 +9,9 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
-import re
 
 from ..domain.models import Result
+from ..common.text_normalization import identifier_key, position_key
 from ..rusp.records import Report, RuspData
 from .models import Block, Contribution, Episode, Trajectory
 from .normalization import norm, link_reason, Equivalence
@@ -23,14 +23,8 @@ SABG = "secretaria anticorrupcion y buen gobierno"
 LINEAGE = {SFP, SABG, "secretaria de anticorrupcion y buen gobierno"}
 
 
-def role(value: str) -> str:
-    value = norm(value)
-    value = re.sub(r"\b(jefe|director|subdirector|abogado)\s*\(a\)", r"\1", value)
-    value = re.sub(r"\b(jefa|directora|subdirectora|abogada)\b",
-                   lambda m: {"jefa":"jefe", "directora":"director",
-                              "subdirectora":"subdirector", "abogada":"abogado"}[m[0]], value)
-    return re.sub(r"\binvestigaciones\b", "investigacion", value)
-
+# Nombre histórico del punto de entrada del motor.
+role = position_key
 
 def rusp_key(r: Report) -> tuple[str, ...]:
     inst = norm(r.institution)
@@ -38,7 +32,7 @@ def rusp_key(r: Report) -> tuple[str, ...]:
         inst = "sfp/sabg"
     # Código, UR, alta y sueldo no delimitan por sí solos un puesto.
     return (inst or f"sin-institucion-{r.ramo}-{r.reported_ur_code}",
-            role(r.get("nombre_puesto")), norm(r.get("nivel_tab_pagado")),
+            role(r.get("nombre_puesto")), identifier_key(r.get("nivel_tab_pagado")),
             norm(r.get("tipo_plaza")), norm(r.get("tipo_personal")),
             norm(r.get("tipo_contratacion")))
 
@@ -134,6 +128,15 @@ def _episodes(result: Result, cutoff: date, issues, events):
     return episodes
 
 
+def _attribute_key(field: str, value: str) -> str:
+    if field == "nombre_puesto":
+        return role(value)
+    if field in {"codigo_presupuestal", "id_ur_reportada", "fecha_ingreso_apf",
+                 "fecha_ingreso_institucion", "fecha_alta_ultimo_puesto"}:
+        return identifier_key(value)
+    return norm(value)
+
+
 def _blocks(data: RuspData, issues, events):
     groups = defaultdict(list)
     for r in data.reports:
@@ -150,7 +153,7 @@ def _blocks(data: RuspData, issues, events):
                 changes = [k for k in ("institucion", "nombre_puesto", "codigo_presupuestal",
                            "id_ur_reportada", "ur_reportada", "tipo_funcion",
                            "fecha_ingreso_apf", "fecha_ingreso_institucion",
-                           "fecha_alta_ultimo_puesto") if norm(previous.get(k)) != norm(r.get(k))]
+                           "fecha_alta_ultimo_puesto") if _attribute_key(k, previous.get(k)) != _attribute_key(k, r.get(k))]
                 if previous.salary != r.salary:
                     changes.append("remuneracion")
                 if changes:
@@ -192,7 +195,7 @@ def _last_row(block: Block, issues) -> Report | None:
         # Variaciones de denominación de la misma UR se conservan en evidencia.
         return (rusp_key(r), r.reported_ur_code, r.ur_code,
                 norm(r.unit) if not r.reported_ur_code else "",
-                norm(r.get("codigo_presupuestal")), r.basic, r.compensation,
+                identifier_key(r.get("codigo_presupuestal")), r.basic, r.compensation,
                 r.get("fecha_ingreso_apf"), r.get("fecha_ingreso_institucion"),
                 r.get("fecha_alta_ultimo_puesto"), norm(r.get("tipo_funcion")),
                 r.get("id_tipo_puesto_estrategico"))

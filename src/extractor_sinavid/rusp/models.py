@@ -5,6 +5,8 @@ from datetime import date
 from decimal import Decimal
 from typing import NamedTuple
 
+from ..common.text_normalization import comparison_key, position_key
+
 
 HEADERS = ("Sector", "Emp-Inst", "Puesto", "F-Ini", "F-Fin", "Sueldo", "Fuente(s)", "Observaciones")
 
@@ -35,4 +37,4 @@ class RuspPeriod:
 
     @property
     def employment(self):
-        return self.institution.casefold(), self.position.casefold()
+        return comparison_key(self.institution), position_key(self.position)
