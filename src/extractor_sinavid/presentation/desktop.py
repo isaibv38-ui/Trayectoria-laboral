@@ -13,6 +13,7 @@ from ..infrastructure.csv_table import export_csv
 from ..reconciliation.engine import consolidate
 from ..reconciliation.models import EVENT_HEADERS, ISSUE_HEADERS, EVIDENCE_HEADERS, Trajectory
 from ..reconciliation.normalization import read_equivalences
+from ..reconciliation.catalogo_institucional import CatalogoInstitucional, local_catalog_path
 from ..rusp.records import RAW_HEADERS, RuspData, load_records
 from ..sinavid.table import TABLE_COLUMNS, periods_to_frame
 from .trajectory_isr import OUTPUT_HEADERS, rows_with_isr
@@ -97,9 +98,23 @@ def build_trajectory(sinavid: Result | None, rusp: RuspData | None,
     else:
         catalog = Path("config/equivalencias.json")
         equivalences = read_equivalences(catalog) if catalog.is_file() else ()
+        pef = None
+        pef_issue = ""
+        try:
+            pef_path = local_catalog_path()
+            if pef_path is None:
+                pef_issue = "Catálogo histórico PEF no encontrado; se conserva la homologación anterior."
+            else:
+                pef = CatalogoInstitucional.read(pef_path)
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            pef_issue = f"Catálogo histórico PEF inválido: {exc}. Se conserva la homologación anterior."
         base = consolidate(sinavid if sinavid is not None else Result(),
                            rusp if rusp is not None else RuspData((), (), ()),
-                           cutoff, equivalences=equivalences)
+                           cutoff, equivalences=equivalences, catalog=pef)
+        if pef_issue:
+            from dataclasses import replace
+            base = replace(base, issues=base.issues + (("CATALOGO_PEF_NO_DISPONIBLE",
+                           None, None, "PEF", pef_issue),))
         if sinavid is None or rusp is None:
             from dataclasses import replace
             missing = "SINAVID" if sinavid is None else "RUSP"
